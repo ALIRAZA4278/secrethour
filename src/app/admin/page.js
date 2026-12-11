@@ -2095,6 +2095,7 @@ function ProductsTab() {
   const [varPrice,      setVarPrice]      = useState('');
   const [varDesc,       setVarDesc]       = useState('');
   const [varTagline,    setVarTagline]    = useState('');
+  const [varCompare,    setVarCompare]    = useState('');
   const [varUploading,  setVarUploading]  = useState(-1);
   const [saving,        setSaving]        = useState(false);
   const [editId,        setEditId]        = useState(null);
@@ -2571,6 +2572,13 @@ function ProductsTab() {
                   placeholder="Tagline (e.g. A rich blend of oud and soft vanilla…)"
                   className={INP}
                 />
+                <input
+                  type="number"
+                  value={varCompare}
+                  onChange={e => setVarCompare(e.target.value)}
+                  placeholder="Strike-through price (optional)"
+                  className={INP}
+                />
                 <div className="flex gap-2">
                   <input
                     type="number"
@@ -2586,9 +2594,10 @@ function ProductsTab() {
                       const price = parseInt(varPrice) || 0;
                       const description = varDesc.trim();
                       const tagline = varTagline.trim();
+                      const compare_price = parseInt(varCompare) || undefined;
                       if (name && !variations.find(x => x.name === name)) {
-                        setVariations(prev => [...prev, { name, price, description, tagline }]);
-                        setVarInput(''); setVarPrice(''); setVarDesc(''); setVarTagline('');
+                        setVariations(prev => [...prev, { name, price, description, tagline, ...(compare_price ? { compare_price } : {}), ...(prev.some(x => x.card) ? { card: true } : {}) }]);
+                        setVarInput(''); setVarPrice(''); setVarDesc(''); setVarTagline(''); setVarCompare('');
                       }
                     }}
                     className="bg-gray-900 text-white text-xs uppercase tracking-[0.15em] px-4 py-2 rounded-lg hover:bg-black transition whitespace-nowrap"
@@ -2597,6 +2606,14 @@ function ProductsTab() {
                   </button>
                 </div>
               </div>
+              {variations.length > 1 && (
+                <label className="flex items-start gap-2 text-sm text-gray-700">
+                  <input type="checkbox" className="mt-1"
+                    checked={variations.every(v => v.card)}
+                    onChange={e => setVariations(prev => prev.map(v => ({ ...v, card: e.target.checked || undefined })))} />
+                  <span>Show these as &quot;Choose your set&quot; cards. Each card uses its own <b>final</b> price and pictures (the product&apos;s sale % does not apply), and the tagline is the card&apos;s one-line description.</span>
+                </label>
+              )}
               {variations.length > 0 && (
                 <div className="space-y-2">
                   {variations.map((v, i) => (
@@ -2690,6 +2707,12 @@ function ProductsTab() {
                       <input key={k} type="text" value={group[k] || ''} placeholder={ph} className={INP}
                         onChange={e => setOptionGroups(prev => prev.map((g, j) => j === gi ? { ...g, [k]: e.target.value } : g))} />
                     ))}
+                  </div>
+                  <div>
+                    <input type="text" className={INP}
+                      value={(group.for_variations || []).join(', ')}
+                      placeholder="Only for these sets (comma-separated names, e.g. Deck + Candle, Complete Box). Empty = every set"
+                      onChange={e => setOptionGroups(prev => prev.map((g, j) => j === gi ? { ...g, for_variations: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } : g))} />
                   </div>
                   <div className="space-y-2">
                     {(group.choices || []).length === 0 && (

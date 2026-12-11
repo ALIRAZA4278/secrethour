@@ -125,7 +125,7 @@ export function CartProvider({ children }) {
   const items = cartItems.map((raw) => {
     const i = raw.bundleTiers ? { ...raw, bundlePct: bundlePct(bundleCount, raw.bundleTiers) } : raw;
     const pp = payPricing[i.slug];
-    if (!pp) return i;
+    if (!pp || i.noPayPricing) return i;
     // The cart carries the Cash on Delivery price (COD is the checkout default); the
     // original price is the list price, and checkout takes the online price from `payPct`.
     // Derived here, from the item's own prices, so every "add to cart" path agrees.

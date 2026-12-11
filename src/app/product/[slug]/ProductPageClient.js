@@ -136,15 +136,20 @@ const TRUST = [
   { icon: 'shield', title: 'Secure Payments', sub: 'Your data is safe' },
 ];
 
-export default function ProductPageClient({ product, images, related, upsell, reviews, testimonials = [], testimonialCount = 0, payPct = null }) {
+export default function ProductPageClient({ product, images, related, upsell, reviews, testimonials = [], testimonialCount = 0, payPct: payPctProp = null }) {
   const router = useRouter();
+  // "Choose your set": when every variation is flagged `card`, the variations show as selectable
+  // set cards (each with its own final price and pictures) instead of plain option buttons.
+  // Their prices are final, so the product's sale % and payment-based pricing do not apply.
+  const setCards = product.variations?.length > 1 && product.variations.every((v) => v?.card);
+  const payPct = setCards ? null : payPctProp;
   const { addToCart, setOpen, promo, setPromo } = useCart();
   const [activeImg, setActiveImg] = useState(0);
   const [showVideo, setShowVideo] = useState(false);
   // When a bundle option choice with its own picture is selected, it takes
   // over the main image; picking a normal thumbnail clears it.
   const [overrideImage, setOverrideImage] = useState(null);
-  const [selectedVariation, setSelectedVariation] = useState(null);
+  const [selectedVariation, setSelectedVariation] = useState(setCards ? product.variations[0] : null);
   const [variationError, setVariationError] = useState(false);
   const [qty, setQty] = useState(1);
   const [customNote, setCustomNote] = useState('');
@@ -207,6 +212,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
   // A sale on the product applies to whichever variation is chosen, at the same
   // percentage. Without this the sale vanished the moment a variation was selected.
   const variationPrice = (v) => {
+    if (setCards && v?.price) return v.price;
     const sale = getSale(product);
     const base = v?.price;
     // No price (or 0) on a variation means "same as the product", not "free".
@@ -215,7 +221,11 @@ export default function ProductPageClient({ product, images, related, upsell, re
     return Math.round(base * (1 - sale.pct / 100));
   };
 
-  const optionGroups = product.option_groups?.length ? product.option_groups : [];
+  // A group can be limited to certain sets (for_variations), e.g. the candle scent only when the
+  // chosen set includes a candle.
+  const optionGroups = (product.option_groups?.length ? product.option_groups : []).filter(
+    (g) => !g.for_variations?.length || g.for_variations.includes(selectedVariation?.name)
+  );
 
   // A variation can bring its own pictures (e.g. Black vs Red); while one is chosen the
   // gallery shows only those, otherwise the product's own pictures.
@@ -223,15 +233,20 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
   const cartItem = () => {
     const effNumeric = variationPrice(selectedVariation);
+    // Only choices from the groups that apply to the current set go on the order.
+    const chosen = Object.fromEntries(optionGroups.filter((g) => options[g.label]).map((g) => [g.label, options[g.label]]));
     return {
       slug: product.slug,
       title: product.title,
       price: fmtPKR(effNumeric),
       numericPrice: effNumeric,
-      listPrice: getSale(product).onSale ? (selectedVariation?.price || getSale(product).original) : null,
+      listPrice: setCards
+        ? (selectedVariation?.compare_price > effNumeric ? selectedVariation.compare_price : null)
+        : (getSale(product).onSale ? (selectedVariation?.price || getSale(product).original) : null),
+      noPayPricing: setCards || undefined,
       img: gallery[0],
       variation: selectedVariation?.name || null,
-      options: Object.keys(options).length ? options : null,
+      options: Object.keys(chosen).length ? chosen : null,
       bulkDiscountQty: product.bulk_discount_qty || null,
       bulkDiscountPct: product.bulk_discount_pct || null,
       customNote: customNote.trim() || null,
@@ -310,7 +325,9 @@ export default function ProductPageClient({ product, images, related, upsell, re
   };
 
   const sale = getSale(product);
-  const original = selectedVariation?.price || sale.original;
+  const original = setCards
+    ? Math.max(selectedVariation?.compare_price || 0, selectedVariation?.price || 0)
+    : (selectedVariation?.price || sale.original);
   // Payment-based pricing (admin -> Site Content): a % off the original price for Cash on
   // Delivery and a bigger one for Bank Transfer / online. The cart holds the COD price.
   // A COD % of 0 means COD pays the product's normal price (its sale price, if it has one).
@@ -325,7 +342,48 @@ export default function ProductPageClient({ product, images, related, upsell, re
   // Variation + option-group pickers for this product, shown above the quantity row.
   const renderChoices = () => (
     <>
-      {product.variations?.length > 0 && (
+      {product.variations?.length > 0 && (setCards ? (
+        <div id="variation-selector" className="space-y-3">
+          <h2 className="text-2xl md:text-3xl text-gold-light" style={serif}>Choose your set</h2>
+          <div role="radiogroup" aria-label="Choose your set" className="space-y-3">
+            {product.variations.map((v) => {
+              const selected = selectedVariation?.name === v.name;
+              const thumb = v.images?.[0] || images[0];
+              return (
+                <button
+                  key={v.name}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setSelectedVariation(v);
+                    setVariationError(false);
+                    setMissingOptions([]);
+                    // Each set has its own pictures, so start its gallery from the first one.
+                    setActiveImg(0); setOverrideImage(null); setShowVideo(false);
+                  }}
+                  className={`w-full text-left flex items-center gap-3 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 transition-colors ${selected ? 'border-gold bg-gold/5' : 'border-gold-border/40 hover:border-gold-muted'}`}
+                >
+                  <span className={`w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center ${selected ? 'border-gold' : 'border-gold-border/70'}`}>
+                    {selected && <span className="w-3 h-3 rounded-full bg-gold" />}
+                  </span>
+                  <span className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded overflow-hidden bg-sh-card">
+                    {thumb && <Image src={thumb} alt="" fill sizes="80px" className="object-cover" />}
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-cream text-base font-semibold leading-snug" style={serif}>{v.name}</span>
+                    {v.tagline && <span className="block text-cream/55 text-xs mt-0.5">{v.tagline}</span>}
+                  </span>
+                  <span className="text-right shrink-0">
+                    <span className="block text-gold text-lg font-semibold" style={serif}>{fmtPKR(v.price)}</span>
+                    {v.compare_price > v.price && <span className="block text-cream/40 text-xs line-through">{fmtPKR(v.compare_price)}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
         <div id="variation-selector" className="space-y-3">
           <p className={`text-[10px] uppercase tracking-[0.25em] ${variationError ? 'text-red-400' : 'text-cream/50'}`}>
             {variationError ? 'Please select an option' : 'Select Option'}
@@ -366,7 +424,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
             </div>
           )}
         </div>
-      )}
+      ))}
 
       {/* Per-component choices (bundles like the Experience Box). A choice is
           either a plain string (legacy data) or { value, image, description,
@@ -666,7 +724,23 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
               {/* Price */}
               <div className="border border-gold-border/40 rounded-xl p-4 md:p-5" style={{ background: 'rgb(40 3 10 / 0.35)' }}>
-                {payPct ? (
+                {setCards ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
+                      <p className="text-4xl md:text-[2.6rem] text-gold leading-none" style={serif}>{fmtPKR(shown)}</p>
+                      {original > shown && <p className="text-lg text-cream/45 line-through" style={serif}>{fmtPKR(original)}</p>}
+                      {pctOff(shown) > 0 && (
+                        <span className="bg-burgundy text-gold-light border border-gold-border/70 text-xs font-semibold uppercase tracking-[0.08em] px-3 py-1 rounded">{pctOff(shown)}% OFF</span>
+                      )}
+                    </div>
+                    {/* The site's standard 10% online-payment discount, shown per set. */}
+                    <p className="flex items-center flex-wrap gap-x-2 gap-y-1 text-sm text-cream/75">
+                      <span className="text-gold font-semibold" style={serif}>Pay online: {fmtPKR(Math.round(shown * 0.9))}</span>
+                      <span className="text-gold-light text-[11px] font-semibold uppercase tracking-[0.08em]">10% OFF</span>
+                      <span className="text-cream/55 text-xs">with Bank Transfer / Online Payment</span>
+                    </p>
+                  </div>
+                ) : payPct ? (
                   <div className="space-y-2">
                     {/* The headline price is what Cash on Delivery pays; online payment gets more off. */}
                     <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
