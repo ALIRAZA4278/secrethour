@@ -13,12 +13,12 @@ import { getSale, fmtPKR, payUnitPrice } from '../../../lib/pricing';
 const serif = { fontFamily: "var(--font-playfair, 'Playfair Display', Georgia, serif)" };
 const LOGO = '/assets/logo-secret-hour-DN-hyC6c.png';
 
-function FaqItem({ q, a }) {
-  const [open, setOpen] = useState(false);
+function FaqItem({ q, a, open, onToggle }) {
   return (
     <div className="border-b border-gold-border/25">
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
+        aria-expanded={open}
         className="w-full flex items-center justify-between py-4 text-left text-cream/80 text-sm hover:text-cream transition-colors"
       >
         <span style={serif} className="italic">{q}</span>
@@ -157,6 +157,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
   const [options, setOptions] = useState({});
   const [missingOptions, setMissingOptions] = useState([]);
   const [reviewIdx, setReviewIdx] = useState(0);
+  const [openFaq, setOpenFaq] = useState(-1);   // only one FAQ answer is open at a time
   const [promoInput, setPromoInput] = useState(promo?.code || '');
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
@@ -345,10 +346,9 @@ export default function ProductPageClient({ product, images, related, upsell, re
       {product.variations?.length > 0 && (setCards ? (
         <div id="variation-selector" className="space-y-3">
           <h2 className="text-2xl md:text-3xl text-gold-light" style={serif}>Choose your set</h2>
-          <div role="radiogroup" aria-label="Choose your set" className="space-y-3">
+          <div role="radiogroup" aria-label="Choose your set" className="grid grid-cols-3 gap-2">
             {product.variations.map((v) => {
               const selected = selectedVariation?.name === v.name;
-              const thumb = v.images?.[0] || images[0];
               return (
                 <button
                   key={v.name}
@@ -362,22 +362,11 @@ export default function ProductPageClient({ product, images, related, upsell, re
                     // Each set has its own pictures, so start its gallery from the first one.
                     setActiveImg(0); setOverrideImage(null); setShowVideo(false);
                   }}
-                  className={`w-full text-left flex items-center gap-3 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 transition-colors ${selected ? 'border-gold bg-gold/5' : 'border-gold-border/40 hover:border-gold-muted'}`}
+                  className={`flex flex-col items-center justify-center text-center gap-1 rounded-lg border-2 px-2 py-3 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/40 hover:border-gold-muted'}`}
                 >
-                  <span className={`w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center ${selected ? 'border-gold' : 'border-gold-border/70'}`}>
-                    {selected && <span className="w-3 h-3 rounded-full bg-gold" />}
-                  </span>
-                  <span className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded overflow-hidden bg-sh-card">
-                    {thumb && <Image src={thumb} alt="" fill sizes="80px" className="object-cover" />}
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-cream text-base font-semibold leading-snug" style={serif}>{v.name}</span>
-                    {v.tagline && <span className="block text-cream/55 text-xs mt-0.5">{v.tagline}</span>}
-                  </span>
-                  <span className="text-right shrink-0">
-                    <span className="block text-gold text-lg font-semibold" style={serif}>{fmtPKR(v.price)}</span>
-                    {v.compare_price > v.price && <span className="block text-cream/40 text-xs line-through">{fmtPKR(v.compare_price)}</span>}
-                  </span>
+                  <span className="text-cream text-sm sm:text-base font-semibold leading-tight" style={serif}>{v.name}</span>
+                  <span className="text-gold text-sm sm:text-base font-semibold" style={serif}>{fmtPKR(v.price)}</span>
+                  {v.compare_price > v.price && <span className="text-cream/40 text-[11px] line-through">{fmtPKR(v.compare_price)}</span>}
                 </button>
               );
             })}
@@ -496,6 +485,9 @@ export default function ProductPageClient({ product, images, related, upsell, re
                       );
                     })}
                   </div>
+                  <p className="text-sm text-cream/70" aria-live="polite">
+                    {options[group.label] ? `${options[group.label]} selected` : 'None selected yet'}
+                  </p>
                 </div>
               );
             }
@@ -774,6 +766,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
                     Buy {product.bulk_discount_qty} and save {product.bulk_discount_pct}%
                   </p>
                 )}
+                <p className="text-cream/55 text-xs mt-2">Cash on Delivery available</p>
               </div>
 
               {renderChoices()}
@@ -833,7 +826,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-2.5 rounded border border-[#25D366]/60 text-[#25D366] hover:bg-[#25D366]/10 text-base font-semibold px-6 py-3.5 transition-colors"
               >
-                <WhatsAppIcon /> Chat on WhatsApp
+                <WhatsAppIcon /> Order on WhatsApp
               </a>
 
               <DeliveryEstimate />
@@ -1039,7 +1032,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
             </h2>
             <div className="border border-gold-border/40 divide-y divide-gold-border/20 px-5">
               {product.faq.map((item, i) => (
-                <FaqItem key={i} q={item.q} a={item.a} />
+                <FaqItem key={i} q={item.q} a={item.a} open={openFaq === i} onToggle={() => setOpenFaq(openFaq === i ? -1 : i)} />
               ))}
             </div>
           </div>
