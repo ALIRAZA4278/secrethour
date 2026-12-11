@@ -44,7 +44,7 @@ async function getProductData(slug) {
       supabase.from('products').select('slug, title, price, numeric_price, sale_price, img, category, variations, option_groups, bulk_discount_qty, bulk_discount_pct').neq('hidden', true),
       supabase.from('product_reviews').select('id, reviewer_name, rating, body, created_at').eq('product_slug', actualSlug).eq('approved', true).order('created_at', { ascending: false }),
       // Site-wide customer stories: shown when this product has no reviews of its own.
-      supabase.from('testimonials').select('id, name, location, body').eq('approved', true).order('created_at', { ascending: false }).limit(6),
+      supabase.from('testimonials').select('id, name, location, body', { count: 'exact' }).eq('approved', true).order('created_at', { ascending: false }).limit(6),
     ]);
 
     if (productRes.error || !productRes.data) {
@@ -56,18 +56,8 @@ async function getProductData(slug) {
     const allProducts = allProductsRes.data || [];
     const reviews = reviewsRes.data || [];
     const testimonials = testimonialsRes.data || [];
-
-    // "Choose Your Set": admin-picked products, in order. Full rows, because a
-    // chosen set is bought as-is (its own price, variations and option groups).
-    let sets = [];
-    if (Array.isArray(product.set_slugs) && product.set_slugs.length) {
-      const { data: setRows } = await supabase
-        .from('products').select('*').in('slug', product.set_slugs).neq('hidden', true);
-      sets = product.set_slugs
-        .map(s => (setRows || []).find(p => p.slug === s))
-        .filter(Boolean)
-        .filter(p => p.slug !== product.slug);
-    }
+    // The page only needs a few to show, but the star line quotes the real total.
+    const testimonialCount = testimonialsRes.count ?? testimonials.length;
 
     const relatedFiltered = allProducts.filter(p => p.slug !== product.slug);
 
@@ -87,8 +77,8 @@ async function getProductData(slug) {
       related,
       upsell: allProducts.find(x => x.slug === product.upsell_slug) || null,
       reviews,
-      sets,
       testimonials,
+      testimonialCount,
     };
   } catch (err) {
     console.error(`Error fetching product ${slug}:`, err.message);
@@ -180,7 +170,7 @@ export default async function ProductPage({ params }) {
     );
   }
 
-  const { product, related, upsell, reviews, sets, testimonials } = data;
+  const { product, related, upsell, reviews, testimonials, testimonialCount } = data;
   const payPct = await getPaymentPricing(product.slug);
   const images = product.images?.length ? product.images : [product.img].filter(Boolean);
 
@@ -191,8 +181,8 @@ export default async function ProductPage({ params }) {
       related={related}
       upsell={upsell}
       reviews={reviews}
-      sets={sets}
       testimonials={testimonials}
+      testimonialCount={testimonialCount}
       payPct={payPct}
     />
   );
