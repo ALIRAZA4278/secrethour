@@ -2029,7 +2029,7 @@ const EMPTY = {
   features: '', included: '', how_it_works: '',
   quote: '', quote_label: '', upsell_slug: '', tag: '',
   related_1: '', related_2: '', related_3: '',
-  set_1: '', set_2: '', set_3: '', video_url: '',
+  video_url: '',
   in_stock: true, hidden: false, custom_text_enabled: false,
   bulk_discount_qty: '', bulk_discount_pct: '',
   moods: [],
@@ -2142,9 +2142,6 @@ function ProductsTab() {
       related_1:    p.related_slugs?.[0] || '',
       related_2:    p.related_slugs?.[1] || '',
       related_3:    p.related_slugs?.[2] || '',
-      set_1:        p.set_slugs?.[0] || '',
-      set_2:        p.set_slugs?.[1] || '',
-      set_3:        p.set_slugs?.[2] || '',
       video_url:    p.video_url || '',
       tag:         p.tag         || '',
       in_stock:            p.in_stock !== false,
@@ -2212,7 +2209,6 @@ function ProductsTab() {
         quote_label:   form.quote_label.trim(),
         upsell_slug:   form.upsell_slug.trim() || null,
         related_slugs: (() => { const a = [form.related_1, form.related_2, form.related_3].map(s => s.trim()).filter(Boolean); return a.length ? a : null; })(),
-        set_slugs: (() => { const a = [form.set_1, form.set_2, form.set_3].map(s => s.trim()).filter(Boolean); return a.length ? a : null; })(),
         video_url:     form.video_url.trim() || null,
         tag:          form.tag.trim() || null,
         in_stock:            form.in_stock,
@@ -2538,23 +2534,9 @@ function ProductsTab() {
               </div>
             </section>
 
-            {/* ─ Choose Your Set ─ */}
+            {/* ─ Video ─ */}
             <section className="space-y-4">
-              <h4 className="text-xs uppercase tracking-[0.25em] text-gray-400 border-b border-gray-200 pb-2 font-semibold">Choose Your Set + Video (optional)</h4>
-              <div>
-                <label className={LBL}>Choose Your Set — up to 3 other products (bundles) shown under this one</label>
-                <p className="text-[10px] text-gray-400 mb-2">Leave all empty to hide the section. Requires supabase-product-sets.sql to be run.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {['set_1', 'set_2', 'set_3'].map((k, i) => (
-                    <select key={k} value={form[k]} onChange={f(k)} className={INP}>
-                      <option value="">— Set {i + 1} —</option>
-                      {products.filter(p => p.id !== editId).map(p => (
-                        <option key={p.slug} value={p.slug}>{p.title}{p.hidden ? ' (hidden — will not show)' : ''}</option>
-                      ))}
-                    </select>
-                  ))}
-                </div>
-              </div>
+              <h4 className="text-xs uppercase tracking-[0.25em] text-gray-400 border-b border-gray-200 pb-2 font-semibold">Product video (optional)</h4>
               <div>
                 <label className={LBL}>Product video URL (mp4 / webm)</label>
                 <input type="url" value={form.video_url} onChange={f('video_url')} placeholder="https://…/video.mp4" className={INP} />
@@ -3017,15 +2999,22 @@ function ReviewsTab() {
   const [productReviews,  setProductReviews]  = useState([]);
   const [loading,         setLoading]         = useState(true);
   const [err,             setErr]             = useState('');
+  // "Add review" form: a review the customer gave you (e.g. on WhatsApp), shown on the product page.
+  const [prods,           setProds]           = useState([]);
+  const [rForm,           setRForm]           = useState({ product_slug: '', reviewer_name: '', rating: '5', body: '' });
+  const [rBusy,           setRBusy]           = useState(false);
+  const [rMsg,            setRMsg]            = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setErr('');
 
-    const [{ data: tData, error: tErr }, { data: pData, error: pErr }] = await Promise.all([
+    const [{ data: tData, error: tErr }, { data: pData, error: pErr }, { data: plist }] = await Promise.all([
       supabase.from('testimonials').select('*').order('created_at', { ascending: false }),
       supabase.from('product_reviews').select('*').order('created_at', { ascending: false }),
+      supabase.from('products').select('slug, title').order('created_at', { ascending: false }),
     ]);
+    setProds(plist || []);
 
     if (tErr) { setErr(tErr.message); setLoading(false); return; }
     if (pErr && pErr.code !== 'PGRST116') { setErr(pErr.message); setLoading(false); return; }
@@ -3051,6 +3040,22 @@ function ReviewsTab() {
   async function toggleProductReview(id, approved) {
     await supabase.from('product_reviews').update({ approved: !approved }).eq('id', id);
     setProductReviews(prev => prev.map(r => r.id === id ? { ...r, approved: !approved } : r));
+  }
+
+  async function addProductReview(e) {
+    e.preventDefault();
+    const name = rForm.reviewer_name.trim();
+    const body = rForm.body.trim();
+    if (!rForm.product_slug || !name || !body) { setRMsg('Error: choose a product and fill in the name and the review.'); return; }
+    setRBusy(true); setRMsg('');
+    const { error } = await supabase.from('product_reviews').insert({
+      product_slug: rForm.product_slug, reviewer_name: name, rating: Number(rForm.rating) || 5, body, approved: true,
+    });
+    setRBusy(false);
+    if (error) { setRMsg(`Error: ${error.message}`); return; }
+    setRMsg('Added ✓ (it is live on the product page)');
+    setRForm(f => ({ ...f, reviewer_name: '', body: '' }));
+    load();
   }
 
   async function deleteProductReview(id) {
@@ -3085,6 +3090,38 @@ function ReviewsTab() {
         onToggle={toggleTestimonial}
         onDelete={deleteTestimonial}
       />
+
+      <form onSubmit={addProductReview} className="bg-white border border-gray-200 rounded-xl p-5 md:p-6 space-y-4">
+        <h2 className="text-xs uppercase tracking-[0.25em] text-gray-400 font-semibold border-b border-gray-200 pb-2">Add a product review</h2>
+        <p className="text-sm text-gray-500">Only add reviews that real customers gave you. The star line and review card on the product page are built from these.</p>
+        <div className="grid sm:grid-cols-[2fr_2fr_1fr] gap-3">
+          <div>
+            <label className={LBL}>Product</label>
+            <select value={rForm.product_slug} onChange={e => setRForm(f => ({ ...f, product_slug: e.target.value }))} className={INP}>
+              <option value="">Choose a product…</option>
+              {prods.map(p => <option key={p.slug} value={p.slug}>{p.title}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={LBL}>Customer name</label>
+            <input type="text" value={rForm.reviewer_name} onChange={e => setRForm(f => ({ ...f, reviewer_name: e.target.value }))} placeholder="e.g. Ayesha K., Lahore" className={INP} />
+          </div>
+          <div>
+            <label className={LBL}>Stars</label>
+            <select value={rForm.rating} onChange={e => setRForm(f => ({ ...f, rating: e.target.value }))} className={INP}>
+              {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className={LBL}>Review</label>
+          <textarea rows={3} value={rForm.body} onChange={e => setRForm(f => ({ ...f, body: e.target.value }))} className={INP} placeholder="What the customer said" />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" disabled={rBusy} className="bg-gray-900 hover:bg-gray-700 text-white text-xs uppercase tracking-[0.2em] font-medium px-6 py-3 rounded-lg transition disabled:opacity-50">{rBusy ? 'Adding…' : 'Add review'}</button>
+          {rMsg && <span className={`text-sm ${rMsg.startsWith('Error') ? 'text-red-500' : 'text-green-600'}`}>{rMsg}</span>}
+        </div>
+      </form>
 
       <ReviewsSection
         title="Product Reviews"

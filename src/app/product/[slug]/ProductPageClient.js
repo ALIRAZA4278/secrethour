@@ -58,6 +58,26 @@ function Icon({ name, size = 18, className = '', strokeWidth = 1.5 }) {
   );
 }
 
+// Circle colour for a choice named after a colour (Black, Red, Burgundy …); null when unknown,
+// in which case the choice's picture (or nothing) is used instead.
+const SWATCHES = {
+  black: '#141414', red: '#c1121f', white: '#f3f1ec', pink: '#e87aa0', gold: '#c5a059', silver: '#bfc0c4',
+  blue: '#2a5db0', navy: '#14213d', green: '#2e7d4f', purple: '#6b3fa0', brown: '#6b4226', burgundy: '#6d0f1f',
+  maroon: '#6d0f1f', grey: '#808080', gray: '#808080', beige: '#d9c3a5', nude: '#e3bc9a', cream: '#efe3c8',
+};
+function swatchColor(name) {
+  const w = String(name || '').toLowerCase().split(/[^a-z]+/).find((x) => SWATCHES[x]);
+  return w ? SWATCHES[w] : null;
+}
+
+function WhatsAppIcon({ size = 22 }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+    </svg>
+  );
+}
+
 function Stars({ value = 5, className = 'text-sm' }) {
   return (
     <span className="inline-flex" aria-label={`${value} out of 5 stars`}>
@@ -116,9 +136,9 @@ const TRUST = [
   { icon: 'shield', title: 'Secure Payments', sub: 'Your data is safe' },
 ];
 
-export default function ProductPageClient({ product, images, related, upsell, reviews, sets = [], testimonials = [], payPct = null }) {
+export default function ProductPageClient({ product, images, related, upsell, reviews, testimonials = [], testimonialCount = 0, payPct = null }) {
   const router = useRouter();
-  const { items: cartItems, addToCart, setOpen, promo, setPromo } = useCart();
+  const { addToCart, setOpen, promo, setPromo } = useCart();
   const [activeImg, setActiveImg] = useState(0);
   const [showVideo, setShowVideo] = useState(false);
   // When a bundle option choice with its own picture is selected, it takes
@@ -135,38 +155,39 @@ export default function ProductPageClient({ product, images, related, upsell, re
   const [promoInput, setPromoInput] = useState(promo?.code || '');
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
-  // Mobile sticky buy bar: hidden until the shopper scrolls down to "Choose Your Set"
-  // (or, on products without sets, past the main Buy Now button).
+  // Mobile sticky buy bar: hidden while the main Add to Cart / Buy Now buttons are on screen,
+  // and shown once the shopper has scrolled past them.
   const stickyTriggerRef = useRef(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
-  // "Choose Your Set": the admin-picked products, other than this one. Each is its
-  // own product, so choosing one opens its page.
-  const setChoices = sets;
-  // Don't show a product again below once it is already offered as a set.
-  const shownSlugs = new Set(sets.map((x) => x.slug));
-  const showUpsell = upsell && !shownSlugs.has(upsell.slug);
-  if (showUpsell) shownSlugs.add(upsell.slug);
-  // Products the admin hand-picked under "You May Also Love" always show, even if they
-  // also appear above. Only the auto-filled fallback skips products already shown.
+  // The upsell section is skipped only when it would repeat the product itself; admin-picked
+  // related products always show.
+  const showUpsell = !!upsell;
   const relatedPicked = Array.isArray(product.related_slugs) && product.related_slugs.length > 0;
-  const relatedList = relatedPicked ? related : related.filter((x) => !shownSlugs.has(x.slug));
+  const relatedList = relatedPicked ? related : related.filter((x) => x.slug !== upsell?.slug);
 
   useEffect(() => {
     const el = stickyTriggerRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    // Show once the trigger has entered the viewport or been scrolled past (above it).
-    const io = new IntersectionObserver(([e]) => {
-      setShowStickyBar(e.isIntersecting || e.boundingClientRect.top < 0);
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [sets.length]);
+    if (!el) return;
+    // Shown once the main buttons are above the viewport. Reading the position on every scroll
+    // (one frame at a time) also works when the page jumps, e.g. back to the top.
+    let raf = 0;
+    const check = () => { raf = 0; setShowStickyBar(el.getBoundingClientRect().bottom < 0); };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(check); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    schedule();
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   // Snippet pool: this product's own reviews, else the site's customer stories.
   const snippets = reviews.length
     ? reviews
-    : testimonials.map((t) => ({
+    : [...testimonials].sort((a, b) => Number(!!b.name?.trim()) - Number(!!a.name?.trim())).map((t) => ({
         id: t.id,
         reviewer_name: [t.name, t.location].filter(Boolean).join(', ') || 'Customer',
         rating: null,
@@ -387,9 +408,10 @@ export default function ProductPageClient({ product, images, related, upsell, re
                   <p className={`text-sm ${isMissing ? 'text-red-400' : 'text-cream/80'}`}>
                     {isMissing ? 'Please choose your preferred color to continue:' : 'Choose your preferred color:'}
                   </p>
-                  <div role="radiogroup" aria-label={group.label} className="grid grid-cols-2 gap-3">
+                  <div role="radiogroup" aria-label={group.label} className="flex flex-wrap gap-3">
                     {choices.map((choice) => {
                       const selected = options[group.label] === choice.value;
+                      const color = swatchColor(choice.value);
                       return (
                         <button
                           key={choice.value}
@@ -397,19 +419,21 @@ export default function ProductPageClient({ product, images, related, upsell, re
                           role="radio"
                           aria-checked={selected}
                           onClick={() => pick(choice, selected)}
-                          className={`text-left rounded-lg overflow-hidden border-2 transition-colors ${selected ? 'border-gold bg-gold/5' : 'border-gold-border/50 hover:border-gold-muted'}`}
+                          className={`flex items-center gap-3 rounded-full border-2 pl-2 pr-4 py-2 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/50 hover:border-gold-muted'}`}
                         >
-                          <span className="relative block aspect-[2/1] bg-sh-card">
-                            {choice.image && <Image src={choice.image} alt="" fill sizes="(min-width: 1024px) 260px, 45vw" className="object-cover" />}
-                            {/* Every choice in a gift card is the free gift, so each tile carries a FREE tag. */}
-                            <span className="absolute top-2 left-2 bg-gold text-sh-bg text-[10px] font-bold uppercase tracking-[0.12em] px-2 py-0.5 rounded-sm shadow">Free</span>
+                          <span
+                            className={`relative w-8 h-8 shrink-0 rounded-full overflow-hidden border flex items-center justify-center ${selected ? 'border-gold ring-2 ring-gold/70 ring-offset-2 ring-offset-[#2a050c]' : 'border-cream/30'}`}
+                            style={color ? { background: color } : undefined}
+                          >
+                            {!color && choice.image && <Image src={choice.image} alt="" fill sizes="32px" className="object-cover" />}
+                            {selected && (
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="relative drop-shadow" aria-hidden="true">
+                                <path d="M5 13l4 4L19 7" />
+                              </svg>
+                            )}
                           </span>
-                          <span className="flex items-center gap-2 px-3 py-2.5">
-                            <span className={`w-4 h-4 shrink-0 rounded-full border-2 flex items-center justify-center ${selected ? 'border-gold' : 'border-cream/40'}`}>
-                              {selected && <span className="w-2 h-2 rounded-full bg-gold" />}
-                            </span>
-                            <span className="text-sm text-cream">{choice.value}{group.gift_item ? ` ${group.gift_item}` : ''}</span>
-                          </span>
+                          <span className="text-sm text-cream">{choice.value}{group.gift_item ? ` ${group.gift_item}` : ''}</span>
+                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Free</span>
                         </button>
                       );
                     })}
@@ -593,22 +617,55 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
                 <h1 className="text-4xl md:text-5xl text-gold-light leading-[1.1]" style={serif}>{product.title}</h1>
 
-                {/* Stars only when real ratings exist — never an invented 5.0 */}
-                {ratingAvg != null && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Stars value={ratingAvg} className="text-lg" />
-                    <Link href="/testimonials" className="text-cream/70 text-sm hover:text-gold transition-colors">
-                      {ratingAvg.toFixed(1)} ({reviews.length} Verified {reviews.length === 1 ? 'Review' : 'Reviews'})
-                    </Link>
-                  </div>
-                )}
-
                 {product.subtitle && <p className="text-cream/70 text-base md:text-lg">{product.subtitle}</p>}
                 {product.tagline && <p className="text-cream/50 text-xs italic" style={serif}>{product.tagline}</p>}
               </div>
 
+              {/* Reviews: the star line and one customer review */}
+              {(ratingAvg != null || testimonials.length > 0 || review) && (
+                <div className="space-y-3">
+                  {/* Real ratings give the average and count. With none yet, five stars with the real number
+                      of customer stories (the approved testimonials): no invented score or review count. */}
+                  {ratingAvg != null ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Stars value={ratingAvg} className="text-lg" />
+                      <Link href="/testimonials" className="text-cream/70 text-sm hover:text-gold transition-colors">
+                        {ratingAvg.toFixed(1)} ({reviews.length} Customer {reviews.length === 1 ? 'Review' : 'Reviews'})
+                      </Link>
+                    </div>
+                  ) : testimonials.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Stars value={5} className="text-lg" />
+                      <Link href="/testimonials" className="text-cream/70 text-sm hover:text-gold transition-colors">
+                        {testimonialCount || testimonials.length} customer {(testimonialCount || testimonials.length) === 1 ? 'story' : 'stories'}
+                      </Link>
+                    </div>
+                  )}
+                  {review && (
+                    <div className="border border-gold-border/40 rounded-lg p-4 flex items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
+                      {snippets.length > 1 && (
+                        <button type="button" aria-label="Previous review" onClick={() => setReviewIdx(i => (i - 1 + snippets.length) % snippets.length)}
+                          className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="left" size={18} /></button>
+                      )}
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-cream text-sm font-semibold">{review.reviewer_name}</span>
+                          {review.rating != null && <Stars value={review.rating} className="text-sm" />}
+                        </div>
+                        <p className="text-cream/75 text-sm leading-relaxed line-clamp-3">&ldquo;{review.body}&rdquo;</p>
+                        <p className="flex items-center gap-1.5 text-gold/80 text-xs"><Icon name="check" size={14} /> {ownReviews ? 'Customer review' : 'Customer story'}</p>
+                      </div>
+                      {snippets.length > 1 && (
+                        <button type="button" aria-label="Next review" onClick={() => setReviewIdx(i => (i + 1) % snippets.length)}
+                          className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="right" size={18} /></button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Price */}
-              <div>
+              <div className="border border-gold-border/40 rounded-xl p-4 md:p-5" style={{ background: 'rgb(40 3 10 / 0.35)' }}>
                 {payPct ? (
                   <div className="space-y-2">
                     {/* The headline price is what Cash on Delivery pays; online payment gets more off. */}
@@ -688,12 +745,35 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
               <button
                 type="button"
-                ref={sets.length === 0 ? stickyTriggerRef : undefined}
+                ref={stickyTriggerRef}
                 onClick={buyNow}
                 className="w-full border border-gold-muted text-gold-light text-base font-semibold rounded px-6 py-3.5 hover:bg-burgundy hover:border-gold transition-colors"
               >
                 Buy Now
               </button>
+
+              {/* WhatsApp */}
+              <a
+                href="https://wa.me/message/5QY6DQTFQQGEC1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2.5 rounded border border-[#25D366]/60 text-[#25D366] hover:bg-[#25D366]/10 text-base font-semibold px-6 py-3.5 transition-colors"
+              >
+                <WhatsAppIcon /> Chat on WhatsApp
+              </a>
+
+              <DeliveryEstimate />
+
+              <div className="space-y-1">
+                <p className={`flex items-center gap-2 text-sm ${inStock ? 'text-green-400' : 'text-red-400'}`}>
+                  <span className={`w-2.5 h-2.5 rounded-full ${inStock ? 'bg-green-500' : 'bg-red-500'}`} aria-hidden="true" />
+                  {inStock ? 'In stock, ready to ship' : 'Currently out of stock'}
+                </p>
+                {product.stock_note && (
+                  <p className="text-cream/45 text-xs uppercase tracking-[0.18em]">{product.stock_note}</p>
+                )}
+              </div>
+
 
               {/* Promo code */}
               <div className="border border-gold-border/40 rounded-lg p-4 space-y-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
@@ -732,16 +812,6 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 )}
               </div>
 
-              <div className="space-y-1">
-                <p className={`flex items-center gap-2 text-sm ${inStock ? 'text-green-400' : 'text-red-400'}`}>
-                  <span className={`w-2.5 h-2.5 rounded-full ${inStock ? 'bg-green-500' : 'bg-red-500'}`} aria-hidden="true" />
-                  {inStock ? 'In stock, ready to ship' : 'Currently out of stock'}
-                </p>
-                {product.stock_note && (
-                  <p className="text-cream/45 text-xs uppercase tracking-[0.18em]">{product.stock_note}</p>
-                )}
-              </div>
-
               {/* Trust badges */}
               <div className="grid grid-cols-4 gap-1.5 sm:gap-3 pt-1">
                 {TRUST.map((t) => (
@@ -754,92 +824,6 @@ export default function ProductPageClient({ product, images, related, upsell, re
                   </div>
                 ))}
               </div>
-
-              {/* Review snippet */}
-              {review && (
-                <div className="border border-gold-border/40 rounded-lg p-4 flex items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
-                  {snippets.length > 1 && (
-                    <button type="button" aria-label="Previous review" onClick={() => setReviewIdx(i => (i - 1 + snippets.length) % snippets.length)}
-                      className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="left" size={18} /></button>
-                  )}
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-cream text-sm font-semibold">{review.reviewer_name}</span>
-                      {review.rating != null && <Stars value={review.rating} className="text-sm" />}
-                    </div>
-                    <p className="text-cream/75 text-sm leading-relaxed line-clamp-3">&ldquo;{review.body}&rdquo;</p>
-                    <p className="flex items-center gap-1.5 text-gold/80 text-xs"><Icon name="check" size={14} /> {ownReviews ? 'Verified purchase' : 'Customer story'}</p>
-                  </div>
-                  {snippets.length > 1 && (
-                    <button type="button" aria-label="Next review" onClick={() => setReviewIdx(i => (i + 1) % snippets.length)}
-                      className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="right" size={18} /></button>
-                  )}
-                </div>
-              )}
-
-              {/* Choose Your Set */}
-              {sets.length > 0 && (
-                <div ref={stickyTriggerRef} className="space-y-3 pt-2">
-                  <div>
-                    <h2 className="text-3xl text-gold-light" style={serif}>Choose Your Set</h2>
-                    <p className="text-cream/55 text-sm mt-1">More ways to make your moments special.</p>
-                  </div>
-                  <div className="space-y-3">
-                    {setChoices.map((p) => {
-                      const s = getSale(p);
-                      const sub = p.subtitle || p.tagline;
-                      const thumb = p.img;
-                      return (
-                        <div key={p.slug} className="relative">
-                          <Link
-                            href={`/product/${p.slug}`}
-                            className="w-full text-left flex gap-3 sm:gap-4 rounded-lg p-3 sm:p-4 pb-14 sm:pb-4 border border-gold-border/40 hover:border-gold transition-colors"
-                          >
-                            <span className="relative w-20 h-20 sm:w-24 sm:h-24 rounded overflow-hidden shrink-0 bg-sh-card">
-                              {thumb && <Image src={thumb} alt="" fill sizes="96px" className="object-cover" />}
-                            </span>
-                            <span className="flex-1 min-w-0">
-                              <span className="flex items-start justify-between gap-3">
-                                <span className="min-w-0">
-                                  <span className="block text-cream text-base font-semibold leading-snug" style={serif}>
-                                    {p.tag === 'best-seller' && <span className="text-gold mr-1" aria-hidden="true">★</span>}
-                                    {p.title}
-                                  </span>
-                                  {sub && <span className="block text-cream/55 text-xs mt-0.5">{sub}</span>}
-                                </span>
-                                <span className="text-right shrink-0">
-                                  <span className="block text-gold text-lg font-semibold" style={serif}>{fmtPKR(s.effective)}</span>
-                                  {s.onSale && <span className="block text-cream/40 text-xs line-through">{fmtPKR(s.original)}</span>}
-                                </span>
-                              </span>
-                              {s.onSale && (
-                                <span className="inline-flex mt-2 rounded-full overflow-hidden text-[11px] font-semibold">
-                                  <span className="bg-gold/85 text-sh-bg px-2.5 py-0.5">Save {fmtPKR(s.original - s.effective)}</span>
-                                  <span className="bg-gold text-sh-bg px-2.5 py-0.5 border-l border-sh-bg/20">{s.pct}% OFF</span>
-                                </span>
-                              )}
-                            </span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => addSetToCart(p)}
-                            aria-label={`Add ${p.title} to cart`}
-                            className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-gold bg-gold/10 hover:bg-gold hover:text-sh-bg text-gold text-xs font-semibold px-3.5 py-1.5 transition-colors"
-                          >
-                            {cartItems.some((i) => i.slug === p.slug) ? (
-                              <><Icon name="check" size={14} strokeWidth={2} /> Added</>
-                            ) : (
-                              <><span className="text-base leading-none">+</span> Add</>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <DeliveryEstimate />
 
               {product.description && <p className="text-cream/65 leading-relaxed text-sm pt-2">{product.description}</p>}
 
