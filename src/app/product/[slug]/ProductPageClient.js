@@ -671,8 +671,8 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 {product.tagline && <p className="text-cream/50 text-xs italic" style={serif}>{product.tagline}</p>}
               </div>
 
-              {/* Reviews: the star line and one customer review */}
-              {(ratingAvg != null || testimonials.length > 0 || review) && (
+              {/* Star line only; the customer review card sits further down the page */}
+              {(ratingAvg != null || testimonials.length > 0) && (
                 <div className="space-y-3">
                   {/* Real ratings give the average and count. With none yet, five stars with the real number
                       of customer stories (the approved testimonials): no invented score or review count. */}
@@ -689,26 +689,6 @@ export default function ProductPageClient({ product, images, related, upsell, re
                       <Link href="/testimonials" className="text-cream/70 text-sm hover:text-gold transition-colors">
                         {testimonialCount || testimonials.length} customer {(testimonialCount || testimonials.length) === 1 ? 'story' : 'stories'}
                       </Link>
-                    </div>
-                  )}
-                  {review && (
-                    <div className="border border-gold-border/40 rounded-lg p-4 flex items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
-                      {snippets.length > 1 && (
-                        <button type="button" aria-label="Previous review" onClick={() => setReviewIdx(i => (i - 1 + snippets.length) % snippets.length)}
-                          className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="left" size={18} /></button>
-                      )}
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-cream text-sm font-semibold">{review.reviewer_name}</span>
-                          {review.rating != null && <Stars value={review.rating} className="text-sm" />}
-                        </div>
-                        <p className="text-cream/75 text-sm leading-relaxed line-clamp-3">&ldquo;{review.body}&rdquo;</p>
-                        <p className="flex items-center gap-1.5 text-gold/80 text-xs"><Icon name="check" size={14} /> {ownReviews ? 'Customer review' : 'Customer story'}</p>
-                      </div>
-                      {snippets.length > 1 && (
-                        <button type="button" aria-label="Next review" onClick={() => setReviewIdx(i => (i + 1) % snippets.length)}
-                          className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="right" size={18} /></button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -891,6 +871,28 @@ export default function ProductPageClient({ product, images, related, upsell, re
                   </div>
                 ))}
               </div>
+
+              {/* One customer review (moved below the buying section) */}
+              {review && (
+                <div className="border border-gold-border/40 rounded-lg p-4 flex items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
+                  {snippets.length > 1 && (
+                    <button type="button" aria-label="Previous review" onClick={() => setReviewIdx(i => (i - 1 + snippets.length) % snippets.length)}
+                      className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="left" size={18} /></button>
+                  )}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-cream text-sm font-semibold">{review.reviewer_name}</span>
+                      {review.rating != null && <Stars value={review.rating} className="text-sm" />}
+                    </div>
+                    <p className="text-cream/75 text-sm leading-relaxed line-clamp-3">&ldquo;{review.body}&rdquo;</p>
+                    <p className="flex items-center gap-1.5 text-gold/80 text-xs"><Icon name="check" size={14} /> {ownReviews ? 'Customer review' : 'Customer story'}</p>
+                  </div>
+                  {snippets.length > 1 && (
+                    <button type="button" aria-label="Next review" onClick={() => setReviewIdx(i => (i + 1) % snippets.length)}
+                      className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="right" size={18} /></button>
+                  )}
+                </div>
+              )}
 
               {product.description && <p className="text-cream/65 leading-relaxed text-sm pt-2">{product.description}</p>}
 
