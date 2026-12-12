@@ -54,20 +54,20 @@ export default function Footer() {
         </p>
       </div>
 
-      <div className="pt-16 pb-8 px-4 md:px-6">
-      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10 mb-12">
+      <div className="pt-10 md:pt-16 pb-8 px-4 md:px-6">
+      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-8 md:gap-10 mb-10 md:mb-12">
         <div className="col-span-2 md:col-span-1 space-y-5">
           <div className="relative w-52 h-14">
             <Image src={LOGO} alt="Secret Hour" fill className="object-contain object-left" />
           </div>
-          <p className="text-cream/60 text-sm leading-relaxed max-w-[200px]">
+          <p className="text-cream/60 text-sm leading-relaxed max-w-xs md:max-w-[200px]">
             Quiet luxuries for married couples — made for the hours that belong only to you.
           </p>
         </div>
 
-        <div className="space-y-5">
+        <div className="col-span-2 md:col-span-1 space-y-5">
           <h3 className="text-cream italic text-base mb-4" style={serif}>Shop</h3>
-          <ul className="space-y-3">
+          <ul className="flex flex-wrap gap-x-8 gap-y-3 md:block md:space-y-3">
             {[
               ['All Products',  '/shop'],
               ['Take the Quiz', '/quiz'],
@@ -121,7 +121,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-gold-border/25 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="border-t border-gold-border/25 pt-6 md:pt-8 flex flex-col md:flex-row items-center justify-between gap-3 md:gap-4">
         <div className="flex gap-2">
           {SOCIAL.map(({ label, href, icon }) => (
             <a
@@ -136,10 +136,10 @@ export default function Footer() {
             </a>
           ))}
         </div>
-        <p className="text-cream/60 text-xs tracking-[0.12em] text-center">
+        <p className="text-cream/60 text-[11px] md:text-xs tracking-[0.08em] md:tracking-[0.12em] text-center">
           info@secrethour.pk · Discreet Packaging · Private Experience
         </p>
-        <p className="text-cream/60 text-xs tracking-[0.12em]">
+        <p className="text-cream/60 text-[11px] md:text-xs tracking-[0.12em] text-center">
           © 2026 Secret Hour. All rights reserved.
         </p>
       </div>

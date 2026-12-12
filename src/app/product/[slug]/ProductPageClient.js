@@ -15,19 +15,16 @@ const LOGO = '/assets/logo-secret-hour-DN-hyC6c.png';
 
 function FaqItem({ q, a, open, onToggle }) {
   return (
-    <div className="border-b border-gold-border/25">
+    <div className="rounded-lg border border-gold-border/40 px-4" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
       <button
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between py-4 text-left text-cream/80 text-sm hover:text-cream transition-colors"
+        className="w-full flex items-center justify-between gap-3 py-4 text-left text-cream text-sm font-medium"
       >
-        <span style={serif} className="italic">{q}</span>
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-          className={`text-gold shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-        </svg>
+        <span>{q}</span>
+        <span className="text-gold text-xl leading-none shrink-0" aria-hidden="true">{open ? '×' : '+'}</span>
       </button>
-      {open && <p className="pb-4 text-cream/55 text-sm leading-relaxed">{a}</p>}
+      {open && <p className="pb-4 text-cream/60 text-sm leading-relaxed">{a}</p>}
     </div>
   );
 }
@@ -45,6 +42,7 @@ const ICONS = {
   clock: 'M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   check: 'M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   play: 'M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z',
+  cash: 'M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z',
   gift: 'M21 11.25v8.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 1 0 9.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1 1 14.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z',
   box: 'M20.25 7.5l-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z',
 };
@@ -157,38 +155,15 @@ export default function ProductPageClient({ product, images, related, upsell, re
   const [options, setOptions] = useState({});
   const [missingOptions, setMissingOptions] = useState([]);
   const [reviewIdx, setReviewIdx] = useState(0);
-  const [openFaq, setOpenFaq] = useState(-1);   // only one FAQ answer is open at a time
+  const [openFaq, setOpenFaq] = useState(0);   // only one FAQ answer is open at a time; the first starts open
   const [promoInput, setPromoInput] = useState(promo?.code || '');
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
-  // Mobile sticky buy bar: hidden while the main Add to Cart / Buy Now buttons are on screen,
-  // and shown once the shopper has scrolled past them.
-  const stickyTriggerRef = useRef(null);
-  const [showStickyBar, setShowStickyBar] = useState(false);
-
   // The upsell section is skipped only when it would repeat the product itself; admin-picked
   // related products always show.
   const showUpsell = !!upsell;
   const relatedPicked = Array.isArray(product.related_slugs) && product.related_slugs.length > 0;
   const relatedList = relatedPicked ? related : related.filter((x) => x.slug !== upsell?.slug);
-
-  useEffect(() => {
-    const el = stickyTriggerRef.current;
-    if (!el) return;
-    // Shown once the main buttons are above the viewport. Reading the position on every scroll
-    // (one frame at a time) also works when the page jumps, e.g. back to the top.
-    let raf = 0;
-    const check = () => { raf = 0; setShowStickyBar(el.getBoundingClientRect().bottom < 0); };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(check); };
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    schedule();
-    return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
 
   // Snippet pool: this product's own reviews, else the site's customer stories.
   const snippets = reviews.length
@@ -346,7 +321,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
       {product.variations?.length > 0 && (setCards ? (
         <div id="variation-selector" className="space-y-3">
           <h2 className="text-2xl md:text-3xl text-gold-light" style={serif}>Choose your set</h2>
-          <div role="radiogroup" aria-label="Choose your set" className="grid grid-cols-3 gap-2">
+          <div role="radiogroup" aria-label="Choose your set" className="flex flex-col gap-2 md:grid md:grid-cols-3">
             {product.variations.map((v) => {
               const selected = selectedVariation?.name === v.name;
               return (
@@ -362,11 +337,13 @@ export default function ProductPageClient({ product, images, related, upsell, re
                     // Each set has its own pictures, so start its gallery from the first one.
                     setActiveImg(0); setOverrideImage(null); setShowVideo(false);
                   }}
-                  className={`flex flex-col items-center justify-center text-center gap-1 rounded-lg border-2 px-2 py-3 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/40 hover:border-gold-muted'}`}
+                  className={`flex flex-row md:flex-col items-center justify-between md:justify-center md:text-center gap-2 md:gap-1 rounded-lg border-2 px-4 md:px-2 py-3.5 md:py-3 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/40 hover:border-gold-muted'}`}
                 >
-                  <span className="text-cream text-sm sm:text-base font-semibold leading-tight" style={serif}>{v.name}</span>
-                  <span className="text-gold text-sm sm:text-base font-semibold" style={serif}>{fmtPKR(v.price)}</span>
-                  {v.compare_price > v.price && <span className="text-cream/40 text-[11px] line-through">{fmtPKR(v.compare_price)}</span>}
+                  <span className="text-cream text-base font-semibold leading-tight text-left md:text-center" style={serif}>{v.name}</span>
+                  <span className="flex items-center gap-2 md:flex-col md:gap-1">
+                    {v.compare_price > v.price && <span className="order-first text-cream/40 text-[11px] line-through md:order-none">{fmtPKR(v.compare_price)}</span>}
+                    <span className="text-gold text-sm sm:text-base font-semibold" style={serif}>{fmtPKR(v.price)}</span>
+                  </span>
                 </button>
               );
             })}
@@ -455,7 +432,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
                   <p className={`text-sm ${isMissing ? 'text-red-400' : 'text-cream/80'}`}>
                     {isMissing ? 'Please choose your preferred color to continue:' : 'Choose your preferred color:'}
                   </p>
-                  <div role="radiogroup" aria-label={group.label} className="flex flex-wrap gap-3">
+                  <div role="radiogroup" aria-label={group.label} className="flex flex-wrap gap-3 md:gap-3">
                     {choices.map((choice) => {
                       const selected = options[group.label] === choice.value;
                       const color = swatchColor(choice.value);
@@ -466,10 +443,10 @@ export default function ProductPageClient({ product, images, related, upsell, re
                           role="radio"
                           aria-checked={selected}
                           onClick={() => pick(choice, selected)}
-                          className={`flex items-center gap-3 rounded-full border-2 pl-2 pr-4 py-2 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/50 hover:border-gold-muted'}`}
+                          className={`flex items-center gap-3 rounded-full border-2 p-1.5 md:pl-2 md:pr-4 md:py-2 transition-colors ${selected ? 'border-gold bg-gold/10' : 'border-gold-border/50 hover:border-gold-muted'}`}
                         >
                           <span
-                            className={`relative w-8 h-8 shrink-0 rounded-full overflow-hidden border flex items-center justify-center ${selected ? 'border-gold ring-2 ring-gold/70 ring-offset-2 ring-offset-[#2a050c]' : 'border-cream/30'}`}
+                            className={`relative w-9 h-9 md:w-8 md:h-8 shrink-0 rounded-full overflow-hidden border flex items-center justify-center ${selected ? 'border-gold ring-2 ring-gold/70 ring-offset-2 ring-offset-[#2a050c]' : 'border-cream/30'}`}
                             style={color ? { background: color } : undefined}
                           >
                             {!color && choice.image && <Image src={choice.image} alt="" fill sizes="32px" className="object-cover" />}
@@ -479,14 +456,14 @@ export default function ProductPageClient({ product, images, related, upsell, re
                               </svg>
                             )}
                           </span>
-                          <span className="text-sm text-cream">{choice.value}{group.gift_item ? ` ${group.gift_item}` : ''}</span>
-                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Free</span>
+                          <span className="hidden md:inline text-sm text-cream">{choice.value}{group.gift_item ? ` ${group.gift_item}` : ''}</span>
+                          <span className="hidden md:inline text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Free</span>
                         </button>
                       );
                     })}
                   </div>
                   <p className="text-sm text-cream/70" aria-live="polite">
-                    {options[group.label] ? `${options[group.label]} selected` : 'None selected yet'}
+                    {options[group.label] ? `${options[group.label]}${group.gift_item ? ` ${group.gift_item}` : ''} · Free` : 'None selected yet'}
                   </p>
                 </div>
               );
@@ -695,7 +672,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
               )}
 
               {/* Price */}
-              <div className="border border-gold-border/40 rounded-xl p-4 md:p-5" style={{ background: 'rgb(40 3 10 / 0.35)' }}>
+              <div id="buy-section" className="border border-gold-border/40 rounded-xl p-4 md:p-5 scroll-mt-24" style={{ background: 'rgb(40 3 10 / 0.35)' }}>
                 {setCards ? (
                   <div className="space-y-2">
                     <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
@@ -746,10 +723,70 @@ export default function ProductPageClient({ product, images, related, upsell, re
                     Buy {product.bulk_discount_qty} and save {product.bulk_discount_pct}%
                   </p>
                 )}
-                <p className="text-cream/55 text-xs mt-2">Cash on Delivery available</p>
+                <p className="hidden lg:block text-cream/55 text-xs mt-2">Cash on Delivery available</p>
+              </div>
+
+              {/* Mobile: the three delivery facts as chips under the price */}
+              <div className="flex flex-wrap gap-2 lg:hidden">
+                {[['cash', 'Cash on Delivery'], ['truck', 'Free delivery'], ['box', 'Discreet box']].map(([icon, label]) => (
+                  <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-gold-border/50 px-3 py-1.5 text-xs text-cream/80" style={{ background: 'rgb(40 3 10 / 0.35)' }}>
+                    <Icon name={icon} size={14} className="text-gold" /> {label}
+                  </span>
+                ))}
               </div>
 
               {renderChoices()}
+
+              {/* Mobile: the sections follow the buying choices in this order */}
+              <div className="lg:hidden space-y-8 pt-2">
+                <div className="grid grid-cols-2 gap-3">
+                  {[['box', 'Discreet packaging'], ['truck', 'Free delivery in Pakistan'], ['cash', 'Cash on Delivery'], ['cube', '7-day easy returns']].map(([icon, label]) => (
+                    <div key={label} className="rounded-lg border border-gold-border/40 py-4 px-2 flex flex-col items-center gap-2 text-center" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
+                      <Icon name={icon} size={22} className="text-gold" />
+                      <span className="text-cream/85 text-xs leading-tight">{label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {product.features?.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-gold-light text-2xl text-center" style={serif}>Made for two</h3>
+                    <ul className="space-y-2.5">
+                      {product.features.map((f, i) => (
+                        <li key={i} className="flex items-start gap-2.5 text-cream/75 text-sm">
+                          <span className="text-gold text-sm shrink-0">✓</span>
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/(4|four)\s+intimacy/i.test(product.tagline || '') && (
+                  <div className="space-y-3">
+                    <h3 className="text-gold-light text-2xl text-center" style={serif}>Four sides of your secret hour</h3>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {['Playful', 'Romantic', 'Sensual', 'Wild'].map((c) => (
+                        <span key={c} className="rounded-full border border-gold-border/70 text-gold-light text-[11px] font-semibold uppercase tracking-[0.12em] px-4 py-2">{c}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {product.how_it_works?.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-gold-light text-2xl text-center" style={serif}>How it works</h3>
+                    <ol className="space-y-3">
+                      {product.how_it_works.map((step, i) => (
+                        <li key={i} className="flex items-start gap-3 rounded-lg border border-gold-border/40 p-4 text-cream/80 text-sm leading-relaxed" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
+                          <span className="text-gold text-2xl leading-none shrink-0" style={serif}>{i + 1}</span>
+                          {step}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
 
               {/* Secret note field */}
               {product.custom_text_enabled && (
@@ -765,8 +802,8 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 </div>
               )}
 
-              {/* Qty + Add to Cart */}
-              <div className="flex items-stretch gap-3">
+              {/* Qty + Add to Cart (desktop; on mobile the fixed bottom bar does the buying) */}
+              <div className="hidden lg:flex items-stretch gap-3">
                 <div className="flex items-center border border-gold-border/60 rounded">
                   <button type="button" aria-label="Decrease quantity" onClick={() => setQty(q => Math.max(1, q - 1))}
                     className="w-11 h-full min-h-[52px] flex items-center justify-center text-cream/70 hover:text-cream transition-colors">
@@ -787,14 +824,13 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 </button>
               </div>
               {product.bulk_discount_qty && product.bulk_discount_pct && qty >= product.bulk_discount_qty && (
-                <p className="text-green-400 text-[11px] font-bold uppercase tracking-wide">{product.bulk_discount_pct}% off unlocked!</p>
+                <p className="hidden lg:block text-green-400 text-[11px] font-bold uppercase tracking-wide">{product.bulk_discount_pct}% off unlocked!</p>
               )}
 
               <button
                 type="button"
-                ref={stickyTriggerRef}
                 onClick={buyNow}
-                className="w-full border border-gold-muted text-gold-light text-base font-semibold rounded px-6 py-3.5 hover:bg-burgundy hover:border-gold transition-colors"
+                className="hidden lg:block w-full border border-gold-muted text-gold-light text-base font-semibold rounded px-6 py-3.5 hover:bg-burgundy hover:border-gold transition-colors"
               >
                 Buy Now
               </button>
@@ -804,7 +840,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
                 href="https://wa.me/message/5QY6DQTFQQGEC1"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2.5 rounded border border-[#25D366]/60 text-[#25D366] hover:bg-[#25D366]/10 text-base font-semibold px-6 py-3.5 transition-colors"
+                className="hidden lg:flex w-full items-center justify-center gap-2.5 rounded border border-[#25D366]/60 text-[#25D366] hover:bg-[#25D366]/10 text-base font-semibold px-6 py-3.5 transition-colors"
               >
                 <WhatsAppIcon /> Order on WhatsApp
               </a>
@@ -860,7 +896,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
               </div>
 
               {/* Trust badges */}
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-3 pt-1">
+              <div className="hidden lg:grid grid-cols-4 gap-1.5 sm:gap-3 pt-1">
                 {TRUST.map((t) => (
                   <div key={t.title} className="flex flex-col items-center text-center gap-1.5">
                     <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full border border-gold-muted flex items-center justify-center text-gold">
@@ -874,7 +910,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
               {/* One customer review (moved below the buying section) */}
               {review && (
-                <div className="border border-gold-border/40 rounded-lg p-4 flex items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
+                <div className="hidden lg:flex border border-gold-border/40 rounded-lg p-4 items-center gap-3" style={{ background: 'rgb(40 3 10 / 0.45)' }}>
                   {snippets.length > 1 && (
                     <button type="button" aria-label="Previous review" onClick={() => setReviewIdx(i => (i - 1 + snippets.length) % snippets.length)}
                       className="text-cream/45 hover:text-gold transition-colors shrink-0"><Icon name="left" size={18} /></button>
@@ -898,7 +934,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
               {/* Features checklist */}
               {product.features?.length > 0 && (
-                <ul className="space-y-2">
+                <ul className="hidden lg:block space-y-2">
                   {product.features.map((f, i) => (
                     <li key={i} className="flex items-center gap-2.5 text-cream/70 text-sm">
                       <span className="text-gold text-sm shrink-0">✓</span>
@@ -910,7 +946,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
 
               {/* How It Works */}
               {product.how_it_works?.length > 0 && (
-                <div className="space-y-3">
+                <div className="hidden lg:block space-y-3">
                   <h3 className="text-cream italic text-xl" style={serif}>How It Works</h3>
                   <ol className="space-y-3">
                     {product.how_it_works.map((step, i) => (
@@ -1025,6 +1061,35 @@ export default function ProductPageClient({ product, images, related, upsell, re
         </section>
       )}
 
+      {/* ── Customer reviews: three cards (real reviews, else the approved customer stories) ── */}
+      {snippets.length > 0 && (
+        <section className="py-16 px-4 md:px-6 border-t border-gold-border/20">
+          <div className="max-w-5xl mx-auto">
+            <div className="text-center mb-8">
+              <p className="text-gold/60 text-[10px] uppercase tracking-[0.35em] mb-2">Customer Voices</p>
+              <h2 className="text-2xl md:text-3xl italic text-cream" style={serif}>
+                What they <span className="text-gold-light">say</span>
+              </h2>
+              {ratingAvg != null && (
+                <div className="flex items-center justify-center gap-2 mt-3">
+                  <Stars value={ratingAvg} className="text-base" />
+                  <span className="text-cream/50 text-sm">{ratingAvg.toFixed(1)} · {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-pl-4 -mx-4 px-4 pb-2 md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible">
+              {snippets.slice(0, 3).map((r) => (
+                <div key={r.id} className="shrink-0 w-[82%] snap-start md:w-auto border border-gold-border/40 rounded-lg p-5 text-left md:text-center" style={{ background: 'rgb(40 3 10 / 0.55)' }}>
+                  {r.rating != null && <div className="flex justify-center mb-2"><Stars value={r.rating} className="text-sm" /></div>}
+                  <p className="text-cream/75 text-sm md:text-base leading-relaxed italic mb-4" style={serif}>&ldquo;{r.body}&rdquo;</p>
+                  <p className="text-cream/50 text-xs uppercase tracking-[0.2em]">{r.reviewer_name}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── FAQ ── */}
       {product.faq?.length > 0 && (
         <section className="py-16 px-4 md:px-6 border-t border-gold-border/20">
@@ -1032,7 +1097,7 @@ export default function ProductPageClient({ product, images, related, upsell, re
             <h2 className="text-2xl md:text-3xl italic text-center mb-8 text-cream" style={serif}>
               Quick <span className="text-gold-light">questions</span>
             </h2>
-            <div className="border border-gold-border/40 divide-y divide-gold-border/20 px-5">
+            <div className="space-y-3">
               {product.faq.map((item, i) => (
                 <FaqItem key={i} q={item.q} a={item.a} open={openFaq === i} onToggle={() => setOpenFaq(openFaq === i ? -1 : i)} />
               ))}
@@ -1041,113 +1106,41 @@ export default function ProductPageClient({ product, images, related, upsell, re
         </section>
       )}
 
-      {/* ── Reviews Slider ── */}
-      {reviews.length > 0 && (
-        <section className="py-16 px-4 md:px-6 border-t border-gold-border/20">
-          <div className="max-w-2xl mx-auto">
+      {/* Closing line (text only; the price and button live in the sticky bar) */}
+      <section className="py-12 px-4 text-center border-t border-gold-border/20">
+        <p className="text-gold text-xl uppercase tracking-[0.3em]" style={serif}>Secret Hour</p>
+        <p className="text-cream/55 text-sm italic mt-2" style={serif}>The hours that belong to you.</p>
+      </section>
 
-            {/* Header */}
-            <div className="text-center mb-10">
-              <p className="text-gold/60 text-[10px] uppercase tracking-[0.35em] mb-2">Customer Voices</p>
-              <h2 className="text-2xl md:text-3xl italic text-cream" style={serif}>
-                What they <span className="text-gold-light">say</span>
-              </h2>
-              {(() => {
-                const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
-                return (
-                  <div className="flex items-center justify-center gap-2 mt-3">
-                    <div className="flex">
-                      {[...Array(5)].map((_, i) => (
-                        <span key={i} className={`text-base ${i < Math.round(avg) ? 'text-gold' : 'text-cream/20'}`}>★</span>
-                      ))}
-                    </div>
-                    <span className="text-cream/50 text-sm">{avg.toFixed(1)} · {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Slide */}
-            <div className="relative overflow-hidden">
-              <div
-                className="flex transition-transform duration-700 ease-in-out"
-                style={{ transform: `translateX(-${reviewIdx * 100}%)` }}
-              >
-                {reviews.map((r) => (
-                  <div key={r.id} className="w-full shrink-0 border border-gold-border/40 p-7 md:p-10 text-center" style={{ background: 'rgb(40 3 10 / 0.55)' }}>
-                    <p className="text-cream/75 text-base md:text-lg leading-relaxed italic mb-6" style={serif}>&ldquo;{r.body}&rdquo;</p>
-                    <div className="flex justify-center mb-2">
-                      {[...Array(5)].map((_, i) => (
-                        <span key={i} className={`text-sm ${i < r.rating ? 'text-gold' : 'text-cream/20'}`}>★</span>
-                      ))}
-                    </div>
-                    <p className="text-cream/50 text-xs uppercase tracking-[0.2em]">{r.reviewer_name}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Controls */}
-            {reviews.length > 1 && (
-              <div className="flex items-center justify-center gap-4 mt-6">
-                <button
-                  onClick={() => setReviewIdx(i => (i - 1 + reviews.length) % reviews.length)}
-                  className="text-cream/40 hover:text-gold transition-colors"
-                  aria-label="Previous review"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 19.5 8.25 12l7.5-7.5" />
-                  </svg>
-                </button>
-                <div className="flex gap-2">
-                  {reviews.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setReviewIdx(i)}
-                      className="w-6 h-6 flex items-center justify-center"
-                      aria-label={`Review ${i + 1}`}
-                      aria-current={i === reviewIdx ? 'true' : undefined}
-                    >
-                      <span className={`block transition-all duration-300 rounded-full ${i === reviewIdx ? 'w-5 h-1.5 bg-gold' : 'w-1.5 h-1.5 bg-cream/20 hover:bg-cream/40'}`} />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => setReviewIdx(i => (i + 1) % reviews.length)}
-                  className="text-cream/40 hover:text-gold transition-colors"
-                  aria-label="Next review"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-                  </svg>
-                </button>
-              </div>
-            )}
-
-          </div>
-        </section>
-      )}
-
-      {/* Spacer for mobile sticky bar */}
-      <div className={showStickyBar ? 'h-20 lg:h-0' : 'h-0'} />
-
-      {/* Mobile sticky Add to Cart + Buy Now */}
-      <div className={`fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-sh-bg/95 backdrop-blur-sm border-t border-gold-border/40 p-3 pr-[84px] flex gap-3 transition-transform duration-300 ${showStickyBar ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`} aria-hidden={!showStickyBar}>
-        <button
-          onClick={handleAddToCart}
-          className="flex-1 bg-gold text-sh-bg text-[11px] font-semibold uppercase tracking-[0.18em] py-3.5 rounded transition-all"
-        >
-          Add to Cart
-        </button>
+      {/* Mobile sticky bar: price, COD note and one button */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-sh-bg/95 backdrop-blur-sm border-t border-gold-border/40 p-3 flex items-center gap-3">
+        <div className="shrink-0 leading-tight self-center">
+          <p className="text-cream text-lg font-semibold" style={serif}>{fmtPKR(shown)}</p>
+          <p className="text-gold-light/80 text-[11px]">COD available</p>
+        </div>
         <button
           onClick={buyNow}
-          className="flex-1 border border-gold-muted text-gold-btn-text text-[11px] font-medium uppercase tracking-[0.18em] py-3.5 rounded transition-all text-center hover:bg-burgundy flex items-center justify-center"
+          className="flex-1 bg-gold text-sh-bg text-[11px] font-semibold uppercase tracking-[0.14em] py-3.5 rounded transition-all"
         >
-          Buy Now
+          Begin your secret hour
         </button>
+        <a
+          href="https://wa.me/message/5QY6DQTFQQGEC1"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp"
+          className="shrink-0 w-12 h-12 rounded border border-[#25D366]/70 text-[#25D366] flex items-center justify-center"
+        >
+          <WhatsAppIcon />
+        </a>
+        {/* The sticky bar carries its own WhatsApp button, so the floating one steps aside on mobile. */}
+        <style>{'@media (max-width:1023px){a[aria-label="Chat on WhatsApp"].fixed{display:none}}'}</style>
       </div>
 
       <Footer />
+
+      {/* Room under the footer so the fixed mobile bar never covers its last line */}
+      <div className="h-20 lg:h-0" />
     </div>
   );
 }
